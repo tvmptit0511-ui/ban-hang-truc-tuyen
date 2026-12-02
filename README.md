@@ -49,6 +49,20 @@ npm run start:all
 - **Giám sát sức khỏe 6 dịch vụ:** http://localhost:8000/health/services
 - **phpMyAdmin (xem 6 DB tách biệt):** http://localhost/phpmyadmin
 
+### Tùy chọn Deploy Database lên Aiven Cloud MySQL
+Hệ thống đã hỗ trợ sẵn kết nối **SSL** và giới hạn connection pool cho **Aiven MySQL Free Tier**:
+1. Tạo service **MySQL** trên Aiven Console và lấy `Host`, `Port`, `User (avnadmin)`, `Password`.
+2. Điền vào file `.env`:
+   ```env
+   MYSQL_HOST=mysql-xxxx.aivencloud.com
+   MYSQL_PORT=12345
+   MYSQL_USER=avnadmin
+   MYSQL_PASSWORD=mat_khau_aiven
+   MYSQL_SSL=true
+   MYSQL_CONNECTION_LIMIT=4
+   ```
+3. Chạy `npm run start:all` — cả 6 dịch vụ sẽ tự kết nối SSL lên Aiven, tự tạo đủ 6 database và nạp sẵn dữ liệu mẫu.
+
 ---
 
 ## 3. Tài Khoản Demo & Mã Giảm Giá Có Sẵn
