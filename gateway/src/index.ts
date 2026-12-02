@@ -22,7 +22,7 @@ dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 dotenv.config();
 
 const SERVICE_NAME = 'api-gateway';
-const PORT = Number(process.env.GATEWAY_PORT || 8000);
+const PORT = Number(process.env.PORT || process.env.GATEWAY_PORT || 8000);
 const JWT_SECRET = process.env.JWT_SECRET || 'technova-soa-super-secret-jwt-key-2026';
 
 const SERVICES = {
@@ -39,7 +39,7 @@ const app = express();
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL ? [process.env.FRONTEND_URL, 'http://localhost:5173', 'http://localhost:3000'] : '*',
+    origin: true,
     credentials: true,
   })
 );
@@ -253,6 +253,29 @@ mountProxy(['/api/inventory', '/api/admin/inventory'], SERVICES.inventory, 'inve
 mountProxy(['/api/cart', '/api/orders', '/api/admin/orders'], SERVICES.order, 'order-service');
 mountProxy(['/api/payments', '/api/admin/payments'], SERVICES.payment, 'payment-service');
 mountProxy(['/api/vouchers', '/api/notifications', '/api/admin/vouchers', '/api/admin/analytics'], SERVICES.promo, 'promo-analytics-service');
+
+// Serve built React frontend in single-container cloud deployments (e.g. Render)
+const frontendDistCandidates = [
+  path.resolve(__dirname, '../../frontend/dist'),
+  path.resolve(process.cwd(), 'frontend/dist'),
+  '/app/frontend/dist',
+];
+const frontendDistDir = frontendDistCandidates.find((p) => fs.existsSync(path.join(p, 'index.html')));
+if (frontendDistDir) {
+  app.use(express.static(frontendDistDir));
+  app.get('*', (req, res, next) => {
+    if (
+      req.path.startsWith('/api') ||
+      req.path.startsWith('/internal') ||
+      req.path.startsWith('/health') ||
+      req.path.startsWith('/docs')
+    ) {
+      next();
+      return;
+    }
+    res.sendFile(path.join(frontendDistDir, 'index.html'));
+  });
+}
 
 app.use((_req, _res, next) => {
   next(new AppError(404, 'ROUTE_NOT_FOUND', 'Không tìm thấy endpoint yêu cầu trên API Gateway.'));

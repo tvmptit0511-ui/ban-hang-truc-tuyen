@@ -29,8 +29,8 @@ dotenv.config();
 const SERVICE_NAME = 'payment-service';
 const PORT = Number(process.env.PAYMENT_SERVICE_PORT || 4005);
 const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:4004';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
-const GATEWAY_PUBLIC_URL = process.env.GATEWAY_PUBLIC_URL || 'http://localhost:8000';
+const FRONTEND_URL = process.env.FRONTEND_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:5173';
+const GATEWAY_PUBLIC_URL = process.env.GATEWAY_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || 'http://localhost:8000';
 const WEBHOOK_SECRET = process.env.PAYMENT_WEBHOOK_SECRET || 'technova-payment-hmac-secret-2026';
 
 let pool: Pool;

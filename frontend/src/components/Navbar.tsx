@@ -63,7 +63,7 @@ export const Navbar: React.FC = () => {
               </Link>
             )}
             <a
-              href="http://localhost:8000/docs"
+              href={window.location.hostname === 'localhost' ? 'http://localhost:8000/docs' : '/docs'}
               target="_blank"
               rel="noreferrer"
               className="flex items-center gap-1 text-slate-500 hover:text-indigo-600"

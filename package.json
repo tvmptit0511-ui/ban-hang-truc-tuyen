@@ -19,12 +19,14 @@
     "build:frontend": "npm run build --workspace=frontend",
     "build": "npm run build:backend && npm run build:frontend",
     "start:all": "concurrently -n AUTH,PROD,INV,ORD,PAY,PROMO,GW,FE -c cyan,green,yellow,magenta,blue,white,red,gray \"npm run start --workspace=services/auth-service\" \"npm run start --workspace=services/product-service\" \"npm run start --workspace=services/inventory-service\" \"npm run start --workspace=services/order-service\" \"npm run start --workspace=services/payment-service\" \"npm run start --workspace=services/promo-analytics-service\" \"npm run start --workspace=gateway\" \"npm run dev --workspace=frontend\"",
+    "start:render": "concurrently -n AUTH,PROD,INV,ORD,PAY,PROMO,GW -c cyan,green,yellow,magenta,blue,white,red \"npm run start --workspace=services/auth-service\" \"npm run start --workspace=services/product-service\" \"npm run start --workspace=services/inventory-service\" \"npm run start --workspace=services/order-service\" \"npm run start --workspace=services/payment-service\" \"npm run start --workspace=services/promo-analytics-service\" \"npm run start --workspace=gateway\"",
+    "start": "npm run start:render",
     "dev:all": "npm run build:shared && concurrently -n AUTH,PROD,INV,ORD,PAY,PROMO,GW,FE -c cyan,green,yellow,magenta,blue,white,red,gray \"npm run dev --workspace=services/auth-service\" \"npm run dev --workspace=services/product-service\" \"npm run dev --workspace=services/inventory-service\" \"npm run dev --workspace=services/order-service\" \"npm run dev --workspace=services/payment-service\" \"npm run dev --workspace=services/promo-analytics-service\" \"npm run dev --workspace=gateway\" \"npm run dev --workspace=frontend\"",
     "docker:up": "docker compose up --build -d",
     "docker:down": "docker compose down",
     "docker:reset": "docker compose down -v && docker compose up --build -d"
   },
-  "devDependencies": {
+  "dependencies": {
     "concurrently": "^9.1.0"
   }
 }
