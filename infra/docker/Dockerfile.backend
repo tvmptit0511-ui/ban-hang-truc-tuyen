@@ -1,0 +1,38 @@
+FROM node:22-alpine AS builder
+ARG SERVICE_DIR
+
+WORKDIR /app
+
+COPY package.json tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY gateway/package.json gateway/
+COPY services/auth-service/package.json services/auth-service/
+COPY services/product-service/package.json services/product-service/
+COPY services/inventory-service/package.json services/inventory-service/
+COPY services/order-service/package.json services/order-service/
+COPY services/payment-service/package.json services/payment-service/
+COPY services/promo-analytics-service/package.json services/promo-analytics-service/
+
+RUN npm install --ignore-scripts
+
+COPY packages/shared packages/shared
+COPY docs docs
+COPY ${SERVICE_DIR} ${SERVICE_DIR}
+
+RUN npm run build --workspace=packages/shared && npm run build --workspace=${SERVICE_DIR}
+
+FROM node:22-alpine AS runner
+ARG SERVICE_DIR
+ENV NODE_ENV=production
+ENV SERVICE_ENTRY=/app/${SERVICE_DIR}/dist/index.js
+
+WORKDIR /app
+COPY --from=builder /app/package.json ./
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/packages/shared/package.json ./packages/shared/package.json
+COPY --from=builder /app/packages/shared/dist ./packages/shared/dist
+COPY --from=builder /app/docs ./docs
+COPY --from=builder /app/${SERVICE_DIR}/package.json ./${SERVICE_DIR}/package.json
+COPY --from=builder /app/${SERVICE_DIR}/dist ./${SERVICE_DIR}/dist
+
+CMD ["sh", "-c", "node ${SERVICE_ENTRY}"]

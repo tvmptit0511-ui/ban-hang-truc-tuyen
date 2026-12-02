@@ -1,0 +1,224 @@
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: technova-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_PASSWORD:-root}
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./infra/mysql/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-proot"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - technova-net
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/auth-service
+    container_name: technova-auth-service
+    environment:
+      AUTH_SERVICE_PORT: 4001
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: auth_db
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-technova-soa-super-secret-refresh-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4001:4001"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  product-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/product-service
+    container_name: technova-product-service
+    environment:
+      PRODUCT_SERVICE_PORT: 4002
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: product_db
+      INVENTORY_SERVICE_URL: http://inventory-service:4003
+      ORDER_SERVICE_URL: http://order-service:4004
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4002:4002"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  inventory-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/inventory-service
+    container_name: technova-inventory-service
+    environment:
+      INVENTORY_SERVICE_PORT: 4003
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: inventory_db
+      PROMO_SERVICE_URL: http://promo-analytics-service:4006
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4003:4003"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  order-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/order-service
+    container_name: technova-order-service
+    environment:
+      ORDER_SERVICE_PORT: 4004
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: order_db
+      PRODUCT_SERVICE_URL: http://product-service:4002
+      INVENTORY_SERVICE_URL: http://inventory-service:4003
+      PAYMENT_SERVICE_URL: http://payment-service:4005
+      PROMO_SERVICE_URL: http://promo-analytics-service:4006
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4004:4004"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  payment-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/payment-service
+    container_name: technova-payment-service
+    environment:
+      PAYMENT_SERVICE_PORT: 4005
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: payment_db
+      ORDER_SERVICE_URL: http://order-service:4004
+      FRONTEND_URL: http://localhost:3000
+      GATEWAY_PUBLIC_URL: http://localhost:8000
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET:-technova-payment-hmac-secret-2026}
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4005:4005"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  promo-analytics-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: services/promo-analytics-service
+    container_name: technova-promo-analytics-service
+    environment:
+      PROMO_SERVICE_PORT: 4006
+      MYSQL_HOST: mysql
+      MYSQL_PORT: 3306
+      MYSQL_USER: root
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-root}
+      MYSQL_DATABASE: promo_notify_db
+      ORDER_SERVICE_URL: http://order-service:4004
+      INVENTORY_SERVICE_URL: http://inventory-service:4003
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      INTERNAL_SERVICE_KEY: ${INTERNAL_SERVICE_KEY:-technova-internal-service-secret-2026}
+    ports:
+      - "4006:4006"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - technova-net
+
+  api-gateway:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.backend
+      args:
+        SERVICE_DIR: gateway
+    container_name: technova-api-gateway
+    environment:
+      GATEWAY_PORT: 8000
+      JWT_SECRET: ${JWT_SECRET:-technova-soa-super-secret-jwt-key-2026}
+      AUTH_SERVICE_URL: http://auth-service:4001
+      PRODUCT_SERVICE_URL: http://product-service:4002
+      INVENTORY_SERVICE_URL: http://inventory-service:4003
+      ORDER_SERVICE_URL: http://order-service:4004
+      PAYMENT_SERVICE_URL: http://payment-service:4005
+      PROMO_SERVICE_URL: http://promo-analytics-service:4006
+      FRONTEND_URL: http://localhost:3000
+    ports:
+      - "8000:8000"
+    depends_on:
+      - auth-service
+      - product-service
+      - inventory-service
+      - order-service
+      - payment-service
+      - promo-analytics-service
+    networks:
+      - technova-net
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.frontend
+    container_name: technova-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway
+    networks:
+      - technova-net
+
+volumes:
+  mysql_data:
+
+networks:
+  technova-net:
+    driver: bridge

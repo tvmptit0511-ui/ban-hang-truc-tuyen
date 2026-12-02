@@ -1,0 +1,288 @@
+{
+  "info": {
+    "name": "TechNova Store — SOA E2E Verification Suite",
+    "description": "Bộ kiểm thử API End-to-End cho Đề tài 01 SOA: Auth -> Product -> Inventory -> Cart -> Voucher -> Checkout -> Sandbox Payment -> Compensation & Admin Analytics",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8000" },
+    { "key": "customerToken", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "skuId", "value": "33333333-3333-4333-8333-333333333301" },
+    { "key": "lowStockSkuId", "value": "33333333-3333-4333-8333-333333333307" },
+    { "key": "orderId", "value": "" },
+    { "key": "paymentId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check — All 6 SOA Services",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Gateway & all 6 services are UP', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.expect(body.success).to.be.true;",
+              "  pm.expect(body.data.overallStatus).to.eql('HEALTHY');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/health/services"
+      }
+    },
+    {
+      "name": "02. Security — Block /internal/* via Gateway",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Internal routes must be blocked at Gateway (403)', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/internal/inventory/reserve"
+      }
+    },
+    {
+      "name": "03. Auth — Login Customer",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Customer login succeeds', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('customerToken', body.data.accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"customer@technova.vn\",\"password\":\"Customer@123\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "04. RBAC — Customer Blocked on Admin Analytics (403)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Customer cannot access Admin route', function () {",
+              "  pm.response.to.have.status(403);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": "{{baseUrl}}/api/admin/analytics/revenue"
+      }
+    },
+    {
+      "name": "05. Product — Browse Catalog",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/products?sort=price_desc"
+      }
+    },
+    {
+      "name": "06. Inventory — Check Stock Before Order",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/inventory/{{skuId}}"
+      }
+    },
+    {
+      "name": "07. Promotion — Validate Voucher WELCOME10",
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"WELCOME10\",\"subtotal\":34990000}"
+        },
+        "url": "{{baseUrl}}/api/vouchers/check"
+      }
+    },
+    {
+      "name": "08. Order — Checkout Fails When Exceeding Stock (409 INSUFFICIENT_STOCK)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Reject overselling with 409 INSUFFICIENT_STOCK', function () {",
+              "  pm.response.to.have.status(409);",
+              "  pm.expect(pm.response.json().error.code).to.eql('INSUFFICIENT_STOCK');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"paymentMethod\":\"SANDBOX_MOCK\",\"items\":[{\"skuId\":\"{{lowStockSkuId}}\",\"quantity\":99}],\"shippingAddress\":{\"recipientName\":\"Test\",\"phone\":\"0909888777\",\"province\":\"Hà Nội\",\"district\":\"Hà Đông\",\"ward\":\"Mộ Lao\",\"streetAddress\":\"96A Trần Phú\"}}"
+        },
+        "url": "{{baseUrl}}/api/orders"
+      }
+    },
+    {
+      "name": "09. Order — Create Online Order (Orchestrates 5 Services)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Order created in PENDING_PAYMENT', function () {",
+              "  pm.response.to.have.status(201);",
+              "  const body = pm.response.json();",
+              "  pm.collectionVariables.set('orderId', body.data.order.id);",
+              "  pm.collectionVariables.set('paymentId', body.data.payment.paymentId);",
+              "  pm.expect(body.data.order.status).to.eql('PENDING_PAYMENT');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{customerToken}}" },
+          { "key": "Idempotency-Key", "value": "postman-e2e-{{$timestamp}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"paymentMethod\":\"SANDBOX_MOCK\",\"voucherCode\":\"WELCOME10\",\"items\":[{\"skuId\":\"{{skuId}}\",\"quantity\":1}],\"shippingAddress\":{\"recipientName\":\"Nguyễn Minh Anh\",\"phone\":\"0909888777\",\"province\":\"Hà Nội\",\"district\":\"Hà Đông\",\"ward\":\"Mộ Lao\",\"streetAddress\":\"96A Trần Phú\"}}"
+        },
+        "url": "{{baseUrl}}/api/orders"
+      }
+    },
+    {
+      "name": "10. Payment — Complete Sandbox Payment (PAID -> Commit Stock & Confirm Order)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Sandbox payment PAID updates order & commits inventory', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.status).to.eql('PAID');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"outcome\":\"PAID\"}"
+        },
+        "url": "{{baseUrl}}/api/payments/sandbox/{{paymentId}}/complete"
+      }
+    },
+    {
+      "name": "11. Order — Verify Order Confirmed & History Timeline",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Order status is now CONFIRMED and paymentStatus is PAID', function () {",
+              "  pm.response.to.have.status(200);",
+              "  const ord = pm.response.json().data;",
+              "  pm.expect(ord.status).to.eql('CONFIRMED');",
+              "  pm.expect(ord.paymentStatus).to.eql('PAID');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{customerToken}}" }],
+        "url": "{{baseUrl}}/api/orders/{{orderId}}"
+      }
+    },
+    {
+      "name": "12. Auth — Login Admin",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Admin login succeeds', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.collectionVariables.set('adminToken', pm.response.json().data.accessToken);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"email\":\"admin@technova.vn\",\"password\":\"Admin@123\"}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "13. Analytics — Get Revenue Dashboard Metrics",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('Admin revenue analytics returned', function () {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.json().data.summary.grossRevenue).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+        "url": "{{baseUrl}}/api/admin/analytics/revenue?days=14"
+      }
+    }
+  ]
+}

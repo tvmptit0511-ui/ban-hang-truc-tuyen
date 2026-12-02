@@ -1,0 +1,341 @@
+openapi: 3.0.3
+info:
+  title: TechNova Store — SOA E-Commerce API
+  version: 1.0.0
+  description: |
+    Hợp đồng API thống nhất của **Đề tài 01: Hệ thống quản lý bán hàng và đặt hàng trực tuyến (SOA)**.
+    Tất cả yêu cầu từ Client đi qua **API Gateway (`http://localhost:8000`)** và được định tuyến tới 6 dịch vụ nghiệp vụ độc lập.
+servers:
+  - url: http://localhost:8000
+    description: API Gateway (Local / Docker)
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+tags:
+  - name: Gateway & Health
+  - name: 1. Auth & User Service
+  - name: 2. Product & Catalog Service
+  - name: 3. Inventory Service
+  - name: 4. Order & Cart Service
+  - name: 5. Payment Service
+  - name: 6. Promotion, Analytics & Notification Service
+
+paths:
+  /health/services:
+    get:
+      tags: [Gateway & Health]
+      summary: Kiểm tra sức khỏe toàn bộ 6 dịch vụ SOA
+      responses:
+        '200':
+          description: Trạng thái sống và độ trễ của 6 dịch vụ
+
+  /api/auth/register:
+    post:
+      tags: [1. Auth & User Service]
+      summary: Đăng ký tài khoản khách hàng mới
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password, fullName]
+              properties:
+                email: { type: string, example: "newuser@technova.vn" }
+                password: { type: string, example: "Secret@123" }
+                fullName: { type: string, example: "Trần Văn Nam" }
+                phone: { type: string, example: "0912345678" }
+      responses:
+        '201': { description: Đăng ký thành công, trả về accessToken & refreshToken }
+        '409': { description: EMAIL_ALREADY_EXISTS }
+
+  /api/auth/login:
+    post:
+      tags: [1. Auth & User Service]
+      summary: Đăng nhập và nhận JWT Token
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email: { type: string, example: "customer@technova.vn" }
+                password: { type: string, example: "Customer@123" }
+      responses:
+        '200': { description: Đăng nhập thành công }
+        '401': { description: INVALID_CREDENTIALS }
+
+  /api/users/me:
+    get:
+      tags: [1. Auth & User Service]
+      summary: Lấy thông tin người dùng hiện tại
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Hồ sơ cá nhân }
+
+  /api/categories:
+    get:
+      tags: [2. Product & Catalog Service]
+      summary: Danh sách danh mục sản phẩm
+      responses:
+        '200': { description: Thành công }
+
+  /api/products:
+    get:
+      tags: [2. Product & Catalog Service]
+      summary: Tìm kiếm, lọc, sắp xếp và phân trang sản phẩm
+      parameters:
+        - name: search
+          in: query
+          schema: { type: string }
+        - name: category
+          in: query
+          schema: { type: string }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [newest, price_asc, price_desc, name_asc] }
+      responses:
+        '200': { description: Danh sách sản phẩm kèm biến thể SKU }
+
+  /api/products/{idOrSlug}:
+    get:
+      tags: [2. Product & Catalog Service]
+      summary: Chi tiết sản phẩm theo ID hoặc Slug
+      parameters:
+        - name: idOrSlug
+          in: path
+          required: true
+          schema: { type: string, example: "iphone-16-pro-max" }
+      responses:
+        '200': { description: Chi tiết sản phẩm, biến thể và đánh giá }
+
+  /api/products/{id}/reviews:
+    post:
+      tags: [2. Product & Catalog Service]
+      summary: Đánh giá sản phẩm (xác minh lịch sử mua từ Order Service)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating, comment]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                comment: { type: string }
+      responses:
+        '201': { description: Gửi đánh giá thành công }
+        '403': { description: PURCHASE_REQUIRED }
+
+  /api/inventory/{skuId}:
+    get:
+      tags: [3. Inventory Service]
+      summary: Tra cứu tồn kho thực tế của 1 SKU
+      parameters:
+        - name: skuId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Thông tin availableQty và reservedQty }
+
+  /api/admin/inventory/import:
+    post:
+      tags: [3. Inventory Service]
+      summary: Nhập bổ sung tồn kho (Admin/Staff)
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skuId, quantity]
+              properties:
+                skuId: { type: string }
+                quantity: { type: integer, minimum: 1 }
+                note: { type: string }
+      responses:
+        '200': { description: Nhập kho thành công }
+
+  /api/cart:
+    get:
+      tags: [4. Order & Cart Service]
+      summary: Xem giỏ hàng (đồng bộ giá từ Product Service & tồn từ Inventory Service)
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách sản phẩm trong giỏ }
+
+  /api/cart/items:
+    post:
+      tags: [4. Order & Cart Service]
+      summary: Thêm sản phẩm vào giỏ hàng
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [skuId, quantity]
+              properties:
+                skuId: { type: string, example: "33333333-3333-4333-8333-333333333301" }
+                quantity: { type: integer, example: 1 }
+      responses:
+        '201': { description: Đã thêm vào giỏ }
+
+  /api/orders:
+    get:
+      tags: [4. Order & Cart Service]
+      summary: Xem lịch sử mua hàng của khách
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: Danh sách đơn hàng }
+    post:
+      tags: [4. Order & Cart Service]
+      summary: Đặt hàng (Quy trình tích hợp cốt lõi 5 dịch vụ + Saga bù trừ)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [shippingAddress, paymentMethod]
+              properties:
+                paymentMethod: { type: string, enum: [SANDBOX_MOCK, SANDBOX_VNPAY, COD] }
+                voucherCode: { type: string, example: "WELCOME10" }
+                note: { type: string }
+                shippingAddress:
+                  type: object
+                  properties:
+                    recipientName: { type: string }
+                    phone: { type: string }
+                    province: { type: string }
+                    district: { type: string }
+                    ward: { type: string }
+                    streetAddress: { type: string }
+                items:
+                  type: array
+                  description: Bỏ trống để lấy tự động từ giỏ hàng
+                  items:
+                    type: object
+                    properties:
+                      skuId: { type: string }
+                      quantity: { type: integer }
+      responses:
+        '201': { description: Tạo đơn & phiên thanh toán thành công }
+        '409': { description: INSUFFICIENT_STOCK }
+
+  /api/orders/{id}/cancel:
+    post:
+      tags: [4. Order & Cart Service]
+      summary: Hủy đơn hàng & kích hoạt bù trừ hoàn kho/hoàn tiền
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Đã hủy đơn và hoàn kho }
+
+  /api/payments/sandbox/{paymentId}/complete:
+    post:
+      tags: [5. Payment Service]
+      summary: Giả lập hoàn tất giao dịch tại cổng Sandbox (PAID / FAILED)
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [outcome]
+              properties:
+                outcome: { type: string, enum: [PAID, FAILED, CANCELLED] }
+                reason: { type: string }
+      responses:
+        '200': { description: Đã xử lý Webhook IPN và cập nhật Order + Inventory }
+
+  /api/payments/webhook:
+    post:
+      tags: [5. Payment Service]
+      summary: Nhận Webhook IPN có chữ ký HMAC-SHA256 từ cổng thanh toán
+      parameters:
+        - name: X-Payment-Signature
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [transactionRef, status]
+              properties:
+                transactionRef: { type: string }
+                status: { type: string, enum: [PAID, FAILED, CANCELLED] }
+      responses:
+        '200': { description: Xử lý IPN thành công }
+        '401': { description: PAYMENT_SIGNATURE_INVALID }
+
+  /api/vouchers/check:
+    post:
+      tags: [6. Promotion, Analytics & Notification Service]
+      summary: Kiểm tra mã giảm giá và tính tiền được giảm
+      security: [{ BearerAuth: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [code, subtotal]
+              properties:
+                code: { type: string, example: "WELCOME10" }
+                subtotal: { type: number, example: 34990000 }
+      responses:
+        '200': { description: Mã hợp lệ và số tiền giảm }
+
+  /api/admin/analytics/revenue:
+    get:
+      tags: [6. Promotion, Analytics & Notification Service]
+      summary: Thống kê doanh thu, top sản phẩm & cảnh báo tồn thấp (Admin/Staff)
+      security: [{ BearerAuth: [] }]
+      parameters:
+        - name: days
+          in: query
+          schema: { type: integer, default: 14 }
+      responses:
+        '200': { description: Số liệu tổng hợp doanh thu }
+
+  /api/admin/analytics/export:
+    get:
+      tags: [6. Promotion, Analytics & Notification Service]
+      summary: Xuất báo cáo doanh thu định dạng CSV
+      security: [{ BearerAuth: [] }]
+      responses:
+        '200': { description: File CSV UTF-8 }

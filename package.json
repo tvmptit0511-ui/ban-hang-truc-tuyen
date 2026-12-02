@@ -1,0 +1,30 @@
+{
+  "name": "technova-soa-ecommerce",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Đề tài 01 SOA - Hệ thống quản lý bán hàng và đặt hàng trực tuyến (TechNova Store - MySQL/XAMPP)",
+  "workspaces": [
+    "packages/*",
+    "gateway",
+    "services/*",
+    "frontend"
+  ],
+  "overrides": {
+    "@types/express": "4.17.21",
+    "@types/express-serve-static-core": "4.19.6"
+  },
+  "scripts": {
+    "build:shared": "npm run build --workspace=packages/shared",
+    "build:backend": "npm run build:shared && npm run build --workspace=gateway && npm run build --workspace=services/auth-service && npm run build --workspace=services/product-service && npm run build --workspace=services/inventory-service && npm run build --workspace=services/order-service && npm run build --workspace=services/payment-service && npm run build --workspace=services/promo-analytics-service",
+    "build:frontend": "npm run build --workspace=frontend",
+    "build": "npm run build:backend && npm run build:frontend",
+    "start:all": "concurrently -n AUTH,PROD,INV,ORD,PAY,PROMO,GW,FE -c cyan,green,yellow,magenta,blue,white,red,gray \"npm run start --workspace=services/auth-service\" \"npm run start --workspace=services/product-service\" \"npm run start --workspace=services/inventory-service\" \"npm run start --workspace=services/order-service\" \"npm run start --workspace=services/payment-service\" \"npm run start --workspace=services/promo-analytics-service\" \"npm run start --workspace=gateway\" \"npm run dev --workspace=frontend\"",
+    "dev:all": "npm run build:shared && concurrently -n AUTH,PROD,INV,ORD,PAY,PROMO,GW,FE -c cyan,green,yellow,magenta,blue,white,red,gray \"npm run dev --workspace=services/auth-service\" \"npm run dev --workspace=services/product-service\" \"npm run dev --workspace=services/inventory-service\" \"npm run dev --workspace=services/order-service\" \"npm run dev --workspace=services/payment-service\" \"npm run dev --workspace=services/promo-analytics-service\" \"npm run dev --workspace=gateway\" \"npm run dev --workspace=frontend\"",
+    "docker:up": "docker compose up --build -d",
+    "docker:down": "docker compose down",
+    "docker:reset": "docker compose down -v && docker compose up --build -d"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
