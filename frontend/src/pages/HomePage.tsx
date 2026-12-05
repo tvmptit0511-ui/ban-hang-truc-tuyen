@@ -211,6 +211,10 @@ export const HomePage: React.FC = () => {
                   <img
                     src={product.thumbnailUrl}
                     alt={product.name}
+                    onError={(e) => {
+                      e.currentTarget.onerror = null;
+                      e.currentTarget.src = 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80';
+                    }}
                     className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
                   />
                   <span className="absolute left-3 top-3 rounded-lg bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-slate-700 backdrop-blur-sm">

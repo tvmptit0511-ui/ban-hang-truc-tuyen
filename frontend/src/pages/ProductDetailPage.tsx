@@ -150,6 +150,10 @@ export const ProductDetailPage: React.FC = () => {
           <img
             src={product.thumbnailUrl}
             alt={product.name}
+            onError={(e) => {
+              e.currentTarget.onerror = null;
+              e.currentTarget.src = 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80';
+            }}
             className="aspect-[4/3] w-full rounded-2xl object-cover"
           />
         </div>

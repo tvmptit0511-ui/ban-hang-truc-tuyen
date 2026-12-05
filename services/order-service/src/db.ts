@@ -74,6 +74,12 @@ export async function initOrderDb(pool: Pool): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  // Auto-fix broken iPhone 16 Pro Max thumbnail URL on existing order_items
+  await pool.query(
+    `UPDATE order_items SET thumbnail_url = ? WHERE thumbnail_url LIKE '%1695048133142%'`,
+    ['https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80']
+  );
+
   const [rows] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM orders');
   if (Number(rows[0].cnt) > 0) return;
 
@@ -97,7 +103,7 @@ export async function initOrderDb(pool: Pool): Promise<void> {
   );
 
   const itemsSeed = [
-    ['44444444-4444-4444-8444-444444444401', '22222222-3333-4222-8222-222222222201', '33333333-3333-4333-8333-333333333301', 'IP16PM-256-TITAN', 'iPhone 16 Pro Max', 'Titan Sa Mạc - 256GB', 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=900&q=80', 34990000, 1, 34990000],
+    ['44444444-4444-4444-8444-444444444401', '22222222-3333-4222-8222-222222222201', '33333333-3333-4333-8333-333333333301', 'IP16PM-256-TITAN', 'iPhone 16 Pro Max', 'Titan Sa Mạc - 256GB', 'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80', 34990000, 1, 34990000],
     ['44444444-4444-4444-8444-444444444402', '22222222-3333-4222-8222-222222222203', '33333333-3333-4333-8333-333333333305', 'MBA-M3-16-256-MID', 'MacBook Air 13 inch M3', 'Midnight - 16GB/256GB', 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=80', 27490000, 1, 27490000],
     ['44444444-4444-4444-8444-444444444403', '22222222-3333-4222-8222-222222222206', '33333333-3333-4333-8333-333333333310', 'AIRPODS-PRO2-USBC', 'Apple AirPods Pro 2 (USB-C)', 'Trắng - USB-C', 'https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?auto=format&fit=crop&w=900&q=80', 5790000, 1, 5790000],
     ['44444444-4444-4444-8444-444444444403', '22222222-3333-4222-8222-222222222209', '33333333-3333-4333-8333-333333333314', 'MX-MASTER-3S-GRP', 'Chuột Logitech MX Master 3S', 'Graphite - Quiet Click', 'https://images.unsplash.com/photo-1527864550417-7fd91fc51a46?auto=format&fit=crop&w=900&q=80', 2390000, 1, 2390000],

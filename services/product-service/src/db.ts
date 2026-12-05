@@ -60,6 +60,12 @@ export async function initProductDb(pool: Pool): Promise<void> {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
   `);
 
+  // Auto-fix broken iPhone 16 Pro Max thumbnail URL on existing databases (TiDB / XAMPP)
+  await pool.query(
+    `UPDATE products SET thumbnail_url = ? WHERE thumbnail_url LIKE '%1695048133142%'`,
+    ['https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80']
+  );
+
   const [rows] = await pool.query<RowDataPacket[]>('SELECT COUNT(*) AS cnt FROM categories');
   if (Number(rows[0].cnt) > 0) return;
 
@@ -81,7 +87,7 @@ export async function initProductDb(pool: Pool): Promise<void> {
       'Apple',
       'Chip A18 Pro, khung Titan siêu bền, camera Telephoto 5x và nút Camera Control.',
       'iPhone 16 Pro Max sở hữu màn hình Super Retina XDR 6.9 inch 120Hz, chip A18 Pro 3nm tối ưu Apple Intelligence, quay video 4K 120fps Dolby Vision cùng thời lượng pin tốt nhất từ trước tới nay trên iPhone.',
-      'https://images.unsplash.com/photo-1695048133142-1a20484d2569?auto=format&fit=crop&w=900&q=80',
+      'https://images.unsplash.com/photo-1592750475338-74b7b21085ab?auto=format&fit=crop&w=900&q=80',
       { screen: '6.9 inch OLED 120Hz', chip: 'Apple A18 Pro', camera: '48MP + 48MP + 12MP 5x', battery: '4685 mAh' },
     ],
     [
